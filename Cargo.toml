@@ -77,6 +77,7 @@ rust-strictmath = "0.1.2"
 clap = { version = "4", features = ["derive"], optional = true }
 serde = { version = "1.0", features = ["derive"], optional = true }
 serde_yaml = { version = "0.9", optional = true }
+serde_json = { version = "1.0", optional = true }
 # Not optional: coordinator accounting identifies nodes by `Node::host_id`, which is a
 # `uuid::Uuid`, and that is unconditional. Unifies with the driver's own uuid dependency.
 uuid = "1.23"
@@ -102,7 +103,13 @@ timerfd = ["dep:tokio-timerfd"]
 # which `.cargo/config.toml` supplies. A cargo feature cannot set RUSTFLAGS, so anything that
 # overrides RUSTFLAGS has to repeat that cfg; forgetting it is a compile error, never a
 # silently unverified run.
-strong-consistency = ["scylla/unstable-strong-consistency", "dep:clap", "dep:serde", "dep:serde_yaml"]
+strong-consistency = [
+    "scylla/unstable-strong-consistency",
+    "dep:clap",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:serde_yaml",
+]
 # Reach a cluster through ScyllaDB Cloud Private Connectivity (AWS PrivateLink, GCP Private
 # Service Connect): `-client-routes-connection-ids` (scylla-bench frontend) and
 # `-node client-routes-connection-ids=` (cassandra-stress frontend) make the driver
