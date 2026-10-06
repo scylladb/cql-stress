@@ -184,6 +184,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install python driver and pytest
         run: pip install scylla-driver==3.29.14 pytest==9.2.0
+      # porcupine_checker for the cql-stress-sc-verify tests, from the image the Dockerfile pins.
+      - name: Install porcupine_checker
+        run: |
+          image=$(sed -n 's/^ARG CHECKER_IMAGE=//p' Dockerfile)
+          docker create --name checker "$image"
+          docker cp checker:/porcupine_checker /usr/local/bin/porcupine_checker
+          docker rm checker
       - name: Start ScyllaDB with strongly consistent tables
         run: |
           docker compose -f ./docker/scylla-test/compose.yml --profile strong-consistency up -d scylla-sc-test --wait
