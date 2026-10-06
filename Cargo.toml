@@ -109,6 +109,9 @@ strong-consistency = [
     "dep:serde",
     "dep:serde_json",
     "dep:serde_yaml",
+    # cql-stress-sc-verify runs porcupine_checker as a child process.
+    "tokio/process",
+    "tokio/io-util",
 ]
 # Reach a cluster through ScyllaDB Cloud Private Connectivity (AWS PrivateLink, GCP Private
 # Service Connect): `-client-routes-connection-ids` (scylla-bench frontend) and
