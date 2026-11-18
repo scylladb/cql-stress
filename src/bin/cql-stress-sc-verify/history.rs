@@ -291,6 +291,9 @@ pub struct RowLine {
     wall_end_ms: u64,
     ops: usize,
     reads: u64,
+    /// Only with `--bypass-cache-ratio`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reads_bypass: Option<u64>,
     writes_ok: u64,
     writes_indet: u64,
     errors: u64,
@@ -420,6 +423,7 @@ impl Recorder {
             wall_end_ms: row.wall_end_ms,
             ops: row.ops.len(),
             reads: row.reads,
+            reads_bypass: row.reads_bypass,
             writes_ok: row.writes_ok,
             writes_indet: row.writes_indet,
             errors: row.errors,
@@ -595,6 +599,7 @@ mod tests {
             wall_end_ms: 200,
             ops: vec![read.clone(), read],
             reads: 2,
+            reads_bypass: None,
             writes_ok: 0,
             writes_indet: 0,
             errors: 1,

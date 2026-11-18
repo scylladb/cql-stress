@@ -628,12 +628,12 @@ Option<PreparedStatement>` and `read(session, key, bypass)`; `run_client` draws
 fresh-row check pass their own value. `SealedRow`, `RowLine` and `Report` carry the new fields
 as `Option`s, serialized only when set.
 
-- [ ] Tests first: the CLI default and range; `read_query(true)`; the ops test reads through
+- [x] Tests first: the CLI default and range; `read_query(true)`; the ops test reads through
       the bypass statement and sees the same cells; the stats line without and with a bypassed
       read; a pytest with R = 1 (`reads_bypass == reads - 1` on every row, the field in
-      `report.json` and the `stats` lines) and `reads_bypass` absent from a default run.
-- [ ] Write the code.
-- [ ] Run verify; commit `feat(sc-verify): bypass the row cache on a share of checked reads [SCYLLADB-4519]`.
+      `report.json` and the `stats` lines) and `reads_bypass` absent from a default run. (17 compile errors. The pytest also runs R = 0.5: the bypassed share of burst reads must fall in 0.3–0.7.)
+- [x] Write the code. (`random_bool` is not drawn at R = 0, so a default run's reads are unchanged.)
+- [x] Run verify; commit `feat(sc-verify): bypass the row cache on a share of checked reads [SCYLLADB-4519]`. (Lint block clean; 74 sc-verify unit tests; 19 SC pytests (486 s) on nightly 20261023, the new one included.)
 
 ## Task 33 — the image and a 3-node check
 

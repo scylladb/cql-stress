@@ -93,7 +93,7 @@ async fn main() -> Result<()> {
 /// The checked stream, alone (`--mode verify`) or with bulk load (`--mode both`).
 async fn run_checked(cli: Cli, profile: Profile, session: Session, with_bulk: bool) -> Result<()> {
     // Every checked statement, prepared once; this also proves the cluster accepts them.
-    let statements = ops::Statements::prepare(&session, &profile, cli.ttl)
+    let statements = ops::Statements::prepare(&session, &profile, cli.ttl, cli.bypasses_cache())
         .await
         .unwrap_or_else(|err| exit_setup_failure(err));
     // Bulk gets its own session, so its requests never queue on the checked connections and

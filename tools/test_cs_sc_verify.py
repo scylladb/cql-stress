@@ -114,6 +114,9 @@ def run_verify_quiet(node, session, keyspace: str, tmp_path):
         assert row["invariants"] == "ok" and row["verdict"] == "unchecked", row
         assert row["sweep"] == "ok", row
         assert isinstance(row["gen"], str) and int(row["gen"]) >= 1 << 60, row
+        assert "reads_bypass" not in row, "only with --bypass-cache-ratio above 0"
+    assert "read_bypass_p99_ms" not in result.stdout
+    assert "reads_bypass" not in (history / "report.json").read_text()
 
     # A row cut short by the end of the run has fewer; every row that ran to --ops-per-gen
     # (200 started, plus the sweep) is long enough to be worth checking.
@@ -168,6 +171,34 @@ def run_stale_reads(node, session, keyspace: str, tmp_path):
     checked = scv_lines(result.stdout, "checked")
     assert report["checker_illegal"] == sum(c["illegal"] for c in checked), report
     assert report["checker_illegal"] > report["rows_illegal"], report
+
+
+def run_bypass_cache(node, session, keyspace: str, tmp_path):
+    """--bypass-cache-ratio sends that share of burst reads through SELECT ... BYPASS CACHE,
+    in the same history as the cached reads; the sweep never bypasses the cache."""
+    profile = write_profile(tmp_path / "profile.yaml", keyspace)
+    for ratio in ["1", "0.5"]:
+        history = tmp_path / f"history-{ratio}"
+        result = checked_run(node, profile, history, "15s", "--checker", "off",
+                             "--bypass-cache-ratio", ratio)
+        assert result.returncode == 0, f"R = {ratio}: expected exit 0, got {result.returncode}"
+        rows = [json.loads(line) for line in (history / "rows.jsonl").read_text().splitlines()]
+        assert rows, "no row was sealed"
+        for row in rows:
+            assert row["invariants"] == "ok" and row["sweep"] == "ok", row
+            if ratio == "1":
+                assert row["reads_bypass"] == row["reads"] - 1, f"all but the sweep: {row}"
+        bypassed = sum(row["reads_bypass"] for row in rows)
+        burst_reads = sum(row["reads"] - 1 for row in rows)
+        if ratio == "0.5":
+            assert 0.3 * burst_reads < bypassed < 0.7 * burst_reads, (bypassed, burst_reads)
+
+        report = json.loads((history / "report.json").read_text())
+        assert report["reads_bypass"] == bypassed, report
+        assert report["read_bypass_p99_ms"] > 0, report
+        assert [s for s in scv_lines(result.stdout, "stats") if "read_bypass_p99_ms" in s]
+        readback = scv_lines(result.stdout, "readback")
+        assert readback and readback[0]["ok"] == readback[0]["rows"] == len(rows), readback
 
 
 def bulk(node, profile: str, history, *args: str) -> dict:

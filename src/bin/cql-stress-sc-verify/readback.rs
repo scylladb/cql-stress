@@ -159,7 +159,7 @@ async fn read_row(checked: &Checked, key: &RowKey) -> Option<Vec<Seen>> {
         if attempt > 0 {
             tokio::time::sleep(checked.cli.sweep_backoff).await;
         }
-        match checked.statements.read(&checked.session, key).await {
+        match checked.statements.read(&checked.session, key, false).await {
             Ok(seen) => return Some(seen),
             Err(error) => tracing::debug!("read-back of pk {} failed: {}", key.pk, error.message),
         }

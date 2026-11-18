@@ -129,14 +129,15 @@ impl Profile {
         )
     }
 
-    /// The checked read: every cell of one row by its full key.
-    pub fn read_query(&self) -> String {
+    /// The checked read: every cell of one row by its full key. `bypass` skips the row cache.
+    pub fn read_query(&self, bypass: bool) -> String {
         let cells: Vec<String> = (0..self.cells.len()).map(|i| format!("c{i}")).collect();
         format!(
-            "SELECT {} FROM {}.{} WHERE pk = ? AND gen = ? AND ck = ?",
+            "SELECT {} FROM {}.{} WHERE pk = ? AND gen = ? AND ck = ?{}",
             cells.join(", "),
             self.keyspace,
-            self.table
+            self.table,
+            if bypass { " BYPASS CACHE" } else { "" }
         )
     }
 
@@ -201,6 +202,14 @@ bulk_table: null
         );
         assert_eq!(profile.bulk_table, None);
         assert_eq!(profile.bulk_table_name(), "reg");
+        assert_eq!(
+            profile.read_query(false),
+            "SELECT c0, c1, c2 FROM sc_verify.reg WHERE pk = ? AND gen = ? AND ck = ?"
+        );
+        assert_eq!(
+            profile.read_query(true),
+            "SELECT c0, c1, c2 FROM sc_verify.reg WHERE pk = ? AND gen = ? AND ck = ? BYPASS CACHE"
+        );
     }
 
     #[test]
