@@ -637,7 +637,7 @@ as `Option`s, serialized only when set.
 
 ## Task 33 — the image and a 3-node check
 
-- [ ] Build and push `aleksbykov/cql-stress:sc-verify-m2-<sha>` (amd64).
-- [ ] On a 3-node RF 3 nightly cluster, prepared statements, R = 1 and a `nodetool flush`
+- [x] Build and push `aleksbykov/cql-stress:sc-verify-m2-<sha>` (amd64). (`sc-verify-m2-59c36db`, `sha256:4bc3fc1b89bcba5bf9398912215e3f724d6b90a52c0a2fdfe5c1edc64135278f`.)
+- [x] On a 3-node RF 3 nightly cluster, prepared statements, R = 1 and a `nodetool flush`
       mid-run: the run is clean, and the summed `scylla_sstables_single_partition_reads`
-      rises with `reads_bypass`. Results in the tracking repo `results/`.
+      rises with `reads_bypass`. Results in the tracking repo `results/`. (Nightly 20261023, the image: R = 0, 128 rows ok, 0 sstable reads; R = 1, 128 rows ok, `reads_bypass` 2,927 = reads − 128 sweeps, 4,355 sstable reads; read-back 128/128 ok in both. `results/2026-11-18-bypass-cache/README.md`.)
