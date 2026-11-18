@@ -342,6 +342,30 @@ errors of each kind and stays quiet on legal histories, on local clusters with a
   a local 3-node cluster with hinted handoff off and a node stopped under load: the
   read-back at ONE finds `lost` > 0.
 
+## Bypassed cache reads
+
+Confluence §8.3, §14.3, §14.4, §15.2, §15.3 and §18. No checked read reaches a row's
+sstables today: the first read leaves a cache entry, and each flush merges the memtable into
+it. `SELECT … BYPASS CACHE` makes the replica read memtables and sstables instead; on a
+strongly consistent table the leader runs it after its read barrier (checked in the ScyllaDB
+source and on a one-node nightly).
+
+- **`--bypass-cache-ratio R`** (default 0, checked modes): each burst read takes a second
+  prepared read, the same `SELECT` with ` BYPASS CACHE`, with probability R. It is prepared
+  through `prepare_checked`, so it is not idempotent and never retried, like every checked
+  statement. With R = 0 it is not prepared and the RNG is not drawn.
+- **Never bypassed:** the sweep and the read-back, so the expected state and its check are
+  unchanged. Start-up check 4 reads through the bypass statement when R > 0, so a cluster
+  that won't run it exits 2.
+- **Output, only with R > 0** (L1 and L2 print exactly what they did before):
+  - `rows.jsonl`: `reads_bypass`, how many of the row's `reads` bypassed the cache;
+  - `stats`: `read_bypass_p99_ms`, left out of an interval with no bypassed read; `read_p99_ms`
+    stays the cached path's; `verified_ops_s` counts both;
+  - `report.json`: `reads_bypass` and `read_bypass_p99_ms`.
+- **The history doesn't mark which reads bypassed the cache.** A mark would change the
+  check-file format that porcupine_validator reads (PR #5 in review); the per-row count says
+  whether a violating row had any.
+
 ## Decisions
 
 - One task directory covers all CS work for SCYLLADB-4519; the small steps live in `plan.md`, not in Jira subtasks. (spec)
