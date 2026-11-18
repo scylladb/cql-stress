@@ -65,6 +65,9 @@ impl Verdicts {
         totals.rows += 1;
         totals.ops += row.ops.len() as u64;
         totals.reads += row.reads;
+        if let Some(bypassed) = row.reads_bypass {
+            *totals.reads_bypass.get_or_insert(0) += bypassed;
+        }
         totals.writes_ok += row.writes_ok;
         totals.errors += row.errors;
         totals.violations += row.violations.len() as u64;
@@ -345,6 +348,10 @@ impl Verdicts {
         }
         let latencies = checked.stats.totals();
         totals.read_p99_ms = latencies.read_p99_ms;
+        if checked.cli.bypasses_cache() {
+            totals.reads_bypass.get_or_insert(0);
+            totals.read_bypass_p99_ms = Some(latencies.read_bypass_p99_ms);
+        }
         totals.write_p99_ms = latencies.write_p99_ms;
         totals.sched_delay_p99_ms = latencies.sched_delay_p99_ms;
         totals.writes_indet = latencies.writes_indet;

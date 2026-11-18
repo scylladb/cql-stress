@@ -223,6 +223,8 @@ fn write_query(profile: &Profile, mask: u8, ttl: u32) -> String {
 /// The checked statements, prepared once at start-up: the read, and one write per cell mask.
 pub struct Statements {
     read: PreparedStatement,
+    /// The same read with `BYPASS CACHE`; prepared only for `--bypass-cache-ratio` above 0.
+    read_bypass: Option<PreparedStatement>,
     /// `writes[mask]`; index 0 is unused.
     writes: Vec<Option<PreparedStatement>>,
     cells: Vec<CellType>,
@@ -231,8 +233,17 @@ pub struct Statements {
 }
 
 impl Statements {
-    pub async fn prepare(session: &Session, profile: &Profile, ttl: u32) -> Result<Self> {
-        let read = prepare_checked(session, &profile.read_query()).await?;
+    pub async fn prepare(
+        session: &Session,
+        profile: &Profile,
+        ttl: u32,
+        bypass: bool,
+    ) -> Result<Self> {
+        let read = prepare_checked(session, &profile.read_query(false)).await?;
+        let read_bypass = match bypass {
+            true => Some(prepare_checked(session, &profile.read_query(true)).await?),
+            false => None,
+        };
         let mut writes = vec![None];
         for mask in 1..1u16 << profile.cells.len() {
             let query = write_query(profile, mask as u8, ttl);
@@ -240,6 +251,7 @@ impl Statements {
         }
         Ok(Self {
             read,
+            read_bypass,
             writes,
             cells: profile.cells.clone(),
             text_size: profile.text_size,
@@ -283,10 +295,23 @@ impl Statements {
             .map_err(|error| OpError::new(OpKind::Write, &error, unavailable_is_fail))
     }
 
-    /// Reads every cell of the row; an absent row reads as all null.
-    pub async fn read(&self, session: &Session, key: &RowKey) -> Result<Vec<Seen>, OpError> {
+    /// Reads every cell of the row; an absent row reads as all null. `bypass` reads it past
+    /// the row cache, and needs the statement prepared with `bypass`.
+    pub async fn read(
+        &self,
+        session: &Session,
+        key: &RowKey,
+        bypass: bool,
+    ) -> Result<Vec<Seen>, OpError> {
+        let statement = match bypass {
+            true => self
+                .read_bypass
+                .as_ref()
+                .expect("prepared with --bypass-cache-ratio above 0"),
+            false => &self.read,
+        };
         let result = session
-            .execute_unpaged(&self.read, (key.pk, key.gen, key.ck))
+            .execute_unpaged(statement, (key.pk, key.gen, key.ck))
             .await
             .map_err(|error| OpError::new(OpKind::Read, &error, false))?;
         let row = result
@@ -589,16 +614,28 @@ mod tests {
             .await
             .unwrap();
 
-        let statements = Statements::prepare(&session, &profile, 0).await.unwrap();
+        let cached_only = Statements::prepare(&session, &profile, 0, false)
+            .await
+            .unwrap();
+        assert!(
+            cached_only.read_bypass.is_none(),
+            "no second read unless --bypass-cache-ratio is above 0"
+        );
+        let statements = Statements::prepare(&session, &profile, 0, true)
+            .await
+            .unwrap();
+        assert!(!statements.read_bypass.as_ref().unwrap().get_is_idempotent());
         let key = RowKey {
             pk: 1,
             gen: 1 << 60,
             ck: 0,
         };
-        assert_eq!(
-            statements.read(&session, &key).await.unwrap(),
-            [Seen::Null; 3]
-        );
+        for bypass in [false, true] {
+            assert_eq!(
+                statements.read(&session, &key, bypass).await.unwrap(),
+                [Seen::Null; 3]
+            );
+        }
 
         statements
             .write(&session, &key, 0b111, 1, false)
@@ -608,10 +645,13 @@ mod tests {
             .write(&session, &key, 0b010, 2, false)
             .await
             .unwrap();
-        assert_eq!(
-            statements.read(&session, &key).await.unwrap(),
-            [Seen::Wid(1), Seen::Wid(2), Seen::Wid(1)]
-        );
+        for bypass in [false, true] {
+            assert_eq!(
+                statements.read(&session, &key, bypass).await.unwrap(),
+                [Seen::Wid(1), Seen::Wid(2), Seen::Wid(1)],
+                "bypass {bypass}"
+            );
+        }
 
         // A value no write of this tool produced does not decode.
         session
@@ -622,7 +662,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            statements.read(&session, &key).await.unwrap(),
+            statements.read(&session, &key, false).await.unwrap(),
             [Seen::Wid(1), Seen::Undecodable, Seen::Wid(1)]
         );
         session

@@ -132,7 +132,11 @@ pub struct IntervalStats {
     /// The rest: failed reads (the sweep's too), `fail` writes and workload errors.
     pub failed_ops_s: f64,
     pub bulk_ops_s: f64,
+    /// Cached reads only.
     pub read_p99_ms: f64,
+    /// Reads past the row cache; left out of an interval that had none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub read_bypass_p99_ms: Option<f64>,
     pub write_p99_ms: f64,
     pub indet_pct: f64,
     /// Check files waiting for a checker worker.
@@ -144,6 +148,7 @@ pub struct IntervalStats {
 /// Latencies of the run so far.
 pub struct Totals {
     pub read_p99_ms: f64,
+    pub read_bypass_p99_ms: f64,
     pub write_p99_ms: f64,
     pub sched_delay_p99_ms: f64,
     pub writes_indet: u64,
@@ -185,6 +190,7 @@ fn p99_ms(histogram: &Histogram<u64>) -> f64 {
 #[derive(Default)]
 pub struct Stats {
     read: Mutex<Hist>,
+    read_bypass: Mutex<Hist>,
     write: Mutex<Hist>,
     sched: Mutex<Hist>,
     ops: AtomicU64,
@@ -197,6 +203,12 @@ pub struct Stats {
 impl Stats {
     pub fn read(&self, latency: Duration) {
         self.read.lock().record(latency);
+        self.ops.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// A read past the row cache (`--bypass-cache-ratio`).
+    pub fn read_bypass(&self, latency: Duration) {
+        self.read_bypass.lock().record(latency);
         self.ops.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -240,6 +252,11 @@ impl Stats {
             failed_ops_s: failed as f64 / elapsed.as_secs_f64(),
             bulk_ops_s: 0.0,
             read_p99_ms: p99_and_reset(&self.read),
+            read_bypass_p99_ms: {
+                let any = !self.read_bypass.lock().interval.is_empty();
+                let p99 = p99_and_reset(&self.read_bypass);
+                any.then_some(p99)
+            },
             write_p99_ms: p99_and_reset(&self.write),
             indet_pct: if writes == 0 {
                 0.0
@@ -254,6 +271,7 @@ impl Stats {
     pub fn totals(&self) -> Totals {
         Totals {
             read_p99_ms: p99_ms(&self.read.lock().total),
+            read_bypass_p99_ms: p99_ms(&self.read_bypass.lock().total),
             write_p99_ms: p99_ms(&self.write.lock().total),
             sched_delay_p99_ms: p99_ms(&self.sched.lock().total),
             writes_indet: self.indet_total.load(Ordering::Relaxed),
@@ -294,6 +312,11 @@ pub struct Report {
     pub rows: u64,
     pub ops: u64,
     pub reads: u64,
+    /// Only with `--bypass-cache-ratio`: how many of `reads` skipped the row cache, and their p99.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reads_bypass: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub read_bypass_p99_ms: Option<f64>,
     pub writes_ok: u64,
     pub writes_indet: u64,
     pub errors: u64,
@@ -387,20 +410,30 @@ mod tests {
             line(&violation),
             r#"SCV {"t":"violation","kind":"INV-3","pk":7,"gen":"1878307305715400705","cell":"c1","wall_ms":1791293683732,"archive":"archive/12"}"#
         );
-        let stats = Scv::Stats(IntervalStats {
+        let interval = IntervalStats {
             wall_ms: 1791293683732,
             verified_ops_s: 1234.5,
             failed_ops_s: 0.5,
             bulk_ops_s: 0.0,
             read_p99_ms: 1.5,
+            read_bypass_p99_ms: None,
             write_p99_ms: 2.25,
             indet_pct: 0.0,
             queue: 3,
             sched_delay_p99_ms: 0.125,
-        });
+        };
         assert_eq!(
-            line(&stats),
+            line(&Scv::Stats(interval)),
             r#"SCV {"t":"stats","wall_ms":1791293683732,"verified_ops_s":1234.5,"failed_ops_s":0.5,"bulk_ops_s":0.0,"read_p99_ms":1.5,"write_p99_ms":2.25,"indet_pct":0.0,"queue":3,"sched_delay_p99_ms":0.125}"#
+        );
+        // With bypassed reads in the interval, their p99 follows the cached reads' p99.
+        let bypassed = IntervalStats {
+            read_bypass_p99_ms: Some(3.5),
+            ..interval
+        };
+        assert_eq!(
+            line(&Scv::Stats(bypassed)),
+            r#"SCV {"t":"stats","wall_ms":1791293683732,"verified_ops_s":1234.5,"failed_ops_s":0.5,"bulk_ops_s":0.0,"read_p99_ms":1.5,"read_bypass_p99_ms":3.5,"write_p99_ms":2.25,"indet_pct":0.0,"queue":3,"sched_delay_p99_ms":0.125}"#
         );
         let checked = Scv::Checked {
             file: "12".to_owned(),
@@ -478,6 +511,18 @@ mod tests {
             "2 failed / 2 s, counted apart from the completed operations"
         );
         assert!((0.24..=0.26).contains(&interval.sched_delay_p99_ms));
+        assert_eq!(interval.read_bypass_p99_ms, None, "no bypassed read yet");
+
+        // A bypassed read counts as a completed operation, with its own latency.
+        stats.read_bypass(Duration::from_millis(40));
+        let bypassed = stats.take_interval(Duration::from_secs(1));
+        assert_eq!(bypassed.verified_ops_s, 1.0);
+        assert_eq!(
+            bypassed.read_p99_ms, 0.0,
+            "the cached reads' p99 leaves it out"
+        );
+        let p99 = bypassed.read_bypass_p99_ms.unwrap();
+        assert!((39.9..=40.1).contains(&p99), "{p99}");
 
         // An interval starts empty; the totals keep everything.
         let next = stats.take_interval(Duration::from_secs(1));
@@ -490,8 +535,10 @@ mod tests {
             ),
             (0.0, 0.0, 0.0, 0.0)
         );
+        assert_eq!(next.read_bypass_p99_ms, None);
         let totals = stats.totals();
         assert!((99.0..=100.0).contains(&totals.read_p99_ms));
+        assert!((39.9..=40.1).contains(&totals.read_bypass_p99_ms));
         assert_eq!(totals.writes_indet, 3);
     }
 

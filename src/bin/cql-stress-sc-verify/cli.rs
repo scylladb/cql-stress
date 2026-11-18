@@ -95,6 +95,10 @@ pub struct Cli {
     pub read_ratio: f64,
     #[arg(long, default_value_t = 0.5, value_parser = ratio)]
     pub insert_ratio: f64,
+    /// The share of burst reads sent with `BYPASS CACHE`, so the replica reads the row from
+    /// its memtables and sstables, not the row cache. The sweep and the read-back never are.
+    #[arg(long, default_value_t = 0.0, value_parser = ratio)]
+    pub bypass_cache_ratio: f64,
     #[arg(long, default_value = "5s", value_parser = parse_duration)]
     pub request_timeout: Duration,
     #[arg(long, default_value_t = 10)]
@@ -304,6 +308,11 @@ impl Cli {
         Ok(cli)
     }
 
+    /// Whether some burst reads skip the row cache (`--bypass-cache-ratio` above 0).
+    pub fn bypasses_cache(&self) -> bool {
+        self.bypass_cache_ratio > 0.0
+    }
+
     /// The driver pool of every session: per host when `--connections-per-host` is given.
     pub fn pool_size(&self) -> PoolSize {
         // parse_checked rejects 0 for both.
@@ -461,6 +470,10 @@ mod tests {
             (16, Duration::from_secs(1))
         );
         assert_eq!((cli.read_ratio, cli.insert_ratio), (0.5, 0.5));
+        assert_eq!(
+            cli.bypass_cache_ratio, 0.0,
+            "every read is cached unless asked"
+        );
         assert_eq!(cli.request_timeout, Duration::from_secs(5));
         assert_eq!(
             (cli.sweep_retries, cli.sweep_backoff),
@@ -524,6 +537,8 @@ mod tests {
             "--duration 1m --readback-sample 1.5",
             "--duration 1m --pop seq=5..1",
             "--duration 1m --read-ratio 1.5",
+            "--duration 1m --bypass-cache-ratio 1.5",
+            "--duration 1m --bypass-cache-ratio -0.1",
             "--duration 1x",
             "--duration 1m --user u",
             "--duration 1m --ssl-ca ca.pem",

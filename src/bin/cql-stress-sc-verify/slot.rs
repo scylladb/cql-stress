@@ -142,6 +142,8 @@ pub struct SealedRow {
     pub wall_end_ms: u64,
     pub ops: Vec<OpRecord>,
     pub reads: u64,
+    /// How many of `reads` skipped the row cache; `None` without `--bypass-cache-ratio`.
+    pub reads_bypass: Option<u64>,
     pub writes_ok: u64,
     pub writes_indet: u64,
     pub errors: u64,
@@ -253,6 +255,7 @@ struct Round {
     budget: Budget,
     started: u64,
     reads: u64,
+    reads_bypass: u64,
     writes_ok: u64,
     writes_indet: u64,
     /// Failed operations other than indeterminate writes, which `writes_indet` counts: failed
@@ -310,6 +313,7 @@ impl Round {
             budget: Budget::new(tick),
             started: 0,
             reads: 0,
+            reads_bypass: 0,
             writes_ok: 0,
             writes_indet: 0,
             errors: 0,
@@ -451,10 +455,13 @@ pub async fn run_slot(
     ticker.abort();
 }
 
-/// Start-up check 4 (spec §15.3): a freshly minted row must not exist yet.
+/// Start-up check 4 (spec §15.3): a freshly minted row must not exist yet. With
+/// `--bypass-cache-ratio` it reads past the cache, so a cluster that won't run that read
+/// fails here.
 pub async fn fresh_row_is_absent(checked: &Checked, key: &RowKey) -> bool {
+    let bypass = checked.cli.bypasses_cache();
     for _ in 0..checked.cli.sweep_retries.max(1) {
-        match checked.statements.read(&checked.session, key).await {
+        match checked.statements.read(&checked.session, key, bypass).await {
             Ok(seen) if seen.iter().all(|cell| *cell == Seen::Null) => return true,
             Ok(seen) => {
                 eprintln!(
@@ -499,6 +506,7 @@ async fn run_round(
         wall_end_ms: unix_ms(),
         ops: round.ops,
         reads: round.reads,
+        reads_bypass: checked.cli.bypasses_cache().then_some(round.reads_bypass),
         writes_ok: round.writes_ok,
         writes_indet: round.writes_indet,
         errors: round.errors,
@@ -554,7 +562,17 @@ async fn run_client(
         }
 
         if random_bool(checked.cli.read_ratio) {
-            read(checked, round, key, client, checked.cli.fault_stale_reads).await;
+            let ratio = checked.cli.bypass_cache_ratio;
+            let bypass = ratio > 0.0 && random_bool(ratio);
+            read(
+                checked,
+                round,
+                key,
+                client,
+                checked.cli.fault_stale_reads,
+                bypass,
+            )
+            .await;
         } else {
             write(checked, round, key, client).await;
         }
@@ -637,17 +655,19 @@ fn record_write(
 }
 
 /// One read, recorded and checked. Returns what it saw; `None` when it failed and was not
-/// recorded. `fault` is the share served stale by `--fault-stale-reads`.
+/// recorded. `fault` is the share served stale by `--fault-stale-reads`; `bypass` reads past
+/// the row cache.
 async fn read(
     checked: &Checked,
     round: &Mutex<Round>,
     key: &RowKey,
     client: usize,
     fault: f64,
+    bypass: bool,
 ) -> Option<Vec<Seen>> {
     let floors = round.lock().unwrap().state.snapshot();
     let start_ns = checked.now_ns();
-    let result = checked.statements.read(&checked.session, key).await;
+    let result = checked.statements.read(&checked.session, key, bypass).await;
     let end_ns = checked.now_ns();
 
     let (seen, error) = match result {
@@ -657,7 +677,13 @@ async fn read(
     let mut round = round.lock().unwrap();
     match round.end_read(client, &floors, start_ns, end_ns, seen, fault) {
         Some((seen, violations)) => {
-            checked.stats.read(Duration::from_nanos(end_ns - start_ns));
+            let latency = Duration::from_nanos(end_ns - start_ns);
+            if bypass {
+                round.reads_bypass += 1;
+                checked.stats.read_bypass(latency);
+            } else {
+                checked.stats.read(latency);
+            }
             let wall_ms = unix_ms();
             for violation in violations {
                 // The SCV line follows when the row seals and its evidence is archived.
@@ -690,7 +716,7 @@ async fn sweep(checked: &Checked, round: &Mutex<Round>, key: &RowKey) -> Option<
         if attempt > 0 {
             tokio::time::sleep(checked.cli.sweep_backoff).await;
         }
-        if let Some(seen) = read(checked, round, key, client, 0.0).await {
+        if let Some(seen) = read(checked, round, key, client, 0.0, false).await {
             return Some(seen);
         }
     }
