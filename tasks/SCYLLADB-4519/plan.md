@@ -610,3 +610,34 @@ Done on nightly 20261006 (tracking `results/2026-10-07-controls/README.md`):
 - replay on SC, 320 rows: 203 flagged by the invariants, 205 judged illegal by porcupine (all 203 + 2), read-back clean, exit 1;
 - eventually consistent at ONE, `scv-n3` stopped 45 s: 274 rows illegal (35 by the invariants), read-back 166 lost (all overlapping the outage), exit 1; with long rows: 112 illegal, 7 lost;
 - the SC negative control under the same stop: 608 rows ok, read-back clean, exit 0.
+
+# Bypassed cache reads (branch `feat/sc-verify-m2`)
+
+The same rules apply. Design: `spec.md`, "Bypassed cache reads".
+
+## Task 32 — `--bypass-cache-ratio`
+
+**Files:** Modify: `cli.rs`, `profile.rs`, `ops.rs`, `slot.rs`, `main.rs`, `readback.rs`,
+`report.rs`, `verdicts.rs`, `history.rs`, `tools/test_cs_sc_verify.py`,
+`tools/cql-stress-cassandra-stress-ci.py`
+
+**Internals:** `Profile::read_query(bypass)`; `Statements` holds `read_bypass:
+Option<PreparedStatement>` and `read(session, key, bypass)`; `run_client` draws
+`R > 0 && random_bool(R)` and passes it to `read()`, which counts the read in
+`Round::reads_bypass` and in a separate `Stats` histogram; the sweep, the read-back and the
+fresh-row check pass their own value. `SealedRow`, `RowLine` and `Report` carry the new fields
+as `Option`s, serialized only when set.
+
+- [ ] Tests first: the CLI default and range; `read_query(true)`; the ops test reads through
+      the bypass statement and sees the same cells; the stats line without and with a bypassed
+      read; a pytest with R = 1 (`reads_bypass == reads - 1` on every row, the field in
+      `report.json` and the `stats` lines) and `reads_bypass` absent from a default run.
+- [ ] Write the code.
+- [ ] Run verify; commit `feat(sc-verify): bypass the row cache on a share of checked reads [SCYLLADB-4519]`.
+
+## Task 33 — the image and a 3-node check
+
+- [ ] Build and push `aleksbykov/cql-stress:sc-verify-m2-<sha>` (amd64).
+- [ ] On a 3-node RF 3 nightly cluster, prepared statements, R = 1 and a `nodetool flush`
+      mid-run: the run is clean, and the summed `scylla_sstables_single_partition_reads`
+      rises with `reads_bypass`. Results in the tracking repo `results/`.
