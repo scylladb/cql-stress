@@ -366,6 +366,29 @@ source and on a one-node nightly).
   check-file format that porcupine_validator reads (PR #5 in review); the per-row count says
   whether a violating row had any.
 
+## After run 274548f1: driver 1.10, checker time in the log, the fixed checker
+
+Confluence §11.3, §14.4, §15.3, §20.1 and F11. Run 274548f1 (the first with disruptive
+nemeses) skipped 8.2% and 8.5% of two loaders' rows: after each disruption, ~265 check files
+of rows with 12–15 writes with no end kept all 16 workers busy for 2–5 minutes, and every file
+sealed meanwhile met a full queue. The bundled checker `v2-93e504f` predates porcupine_validator
+`00a524f`/`a3bb9a1` (spec §11.2), so its cost is exponential in those writes. The log said
+neither why the files were skipped nor how long the checker took.
+
+- **Driver 1.10.0, Rust 1.94.** The driver's minimum Rust is 1.94, so `rust-toolchain.toml`,
+  `rust-version` and the Dockerfile's builder move to 1.94. The driver negotiates leader
+  routing only as `TABLETS_ROUTING_V2_EXPERIMENTAL_V2`, the name ScyllaDB master advertises
+  from `ee2ad88a87` (2026-11-24) on. The probe reads the name through the driver's own
+  parser, so only its tests, messages and docs name the new key. An older server gives no
+  leader routing, and start-up exits 2 as before.
+- **`SCV checked`** gets `check_ms` (the child's wall time, spawn to exit or kill),
+  `row_max_ms` (the largest per-row `ms`, `null` when no row line arrived) and `killed`, as
+  the metrics spec defines them. The rest of the metrics spec stays unbuilt.
+- **The `Sealed` line** adds `<skipped> skipped, <unknown> unknown`: its `violations` counts
+  the streaming invariants only, so a run that skipped 870k rows printed `0 violations` and
+  nothing else.
+- **The checker pin** moves to `porcupine_validator:v2-8563e20`, PR #5's head, by digest.
+
 ## Decisions
 
 - One task directory covers all CS work for SCYLLADB-4519; the small steps live in `plan.md`, not in Jira subtasks. (spec)
