@@ -1,8 +1,10 @@
 # porcupine_checker (porcupine_validator checker-v2), pinned here once and by digest: CI's
 # strong consistency tests take the checker from this image too. `COPY --from` does not expand
-# an ARG, so the image is a stage of its own. The image is amd64-only for now, and the builder
-# below refuses a checker that cannot run on the build platform.
-ARG CHECKER_IMAGE=aleksbykov/porcupine_validator:v2-93e504f@sha256:45f5af378a8cd63a11b099f19b88033aab6129333a6f582e489b9e3fbf29e1cd
+# an ARG, so the image is a stage of its own. The checker image is multi-arch (amd64, arm64) and
+# the digest is its index; the builder below refuses a checker that cannot run on the build
+# platform. v2-8563e20 leaves out unseen writes with no end and ends seen ones (spec §11.2);
+# v2-93e504f did neither, and a disruption stalled every worker for minutes.
+ARG CHECKER_IMAGE=aleksbykov/porcupine_validator:v2-8563e20@sha256:bddb31f2585d3f5c5f919ca1007b64cf688c825c49cb69a02df6f50f7a03f795
 FROM ${CHECKER_IMAGE} AS checker
 
 # Must be >= the `rust-version` in Cargo.toml (1.94.0). scylla-rust-driver 1.10.0 is

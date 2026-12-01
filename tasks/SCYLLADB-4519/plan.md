@@ -683,8 +683,10 @@ from the row lines' `ms`; `Scv::Checked` gets `check_ms`, `row_max_ms`, `killed`
 
 ## Task 36 — the fixed checker and the image
 
-- [ ] Push `aleksbykov/porcupine_validator:v2-8563e20` (amd64 and arm64); pin it by digest;
-      commit `build(sc-verify): pin porcupine_checker v2-8563e20 [SCYLLADB-4519]`.
+- [x] Push `aleksbykov/porcupine_validator:v2-8563e20` (amd64 and arm64); pin it by digest;
+      commit `build(sc-verify): pin porcupine_checker v2-8563e20 [SCYLLADB-4519]`. (Index
+      `sha256:bddb31f2585d3f5c5f919ca1007b64cf688c825c49cb69a02df6f50f7a03f795`; PV
+      `go vet` and `go test` pass at `8563e20`.)
 - [ ] Build and push `aleksbykov/cql-stress:sc-verify-m2-<sha>` (amd64). The binary in it
       checks the synthetic disruption histories (`gen_disrupt.py`, tracking repo) in under a
       second per row.
