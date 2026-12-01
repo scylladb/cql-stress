@@ -654,10 +654,15 @@ The same rules apply, with nightly ≥ 2026-11-24 for the SC tests. Design: `spe
 `src/strong_consistency/protocol_extensions.rs`, `tools/test_cs_strong_consistency.py`,
 `README.md`
 
-- [ ] The probe's tests feed `TABLETS_ROUTING_V2_EXPERIMENTAL_V2` and check that the old
-      key alone no longer counts.
-- [ ] Bump; fix only what the new driver and the new Clippy reject.
-- [ ] Run verify; commit `build(deps): scylla-rust-driver 1.10.0, Rust 1.94 [SCYLLADB-4519]`.
+- [x] The probe's tests feed `TABLETS_ROUTING_V2_EXPERIMENTAL_V2` and check that the old
+      key alone no longer counts. (Red on 1.9: the new key was not read.)
+- [x] Bump; fix only what the new driver and the new Clippy reject. (Three new lints:
+      `unused_parens` in `user.rs`, `unnecessary_unwrap` in `common.rs`,
+      `manual_is_multiple_of` in `verdicts.rs`. No driver API change was needed.)
+- [x] Run verify; commit `build(deps): scylla-rust-driver 1.10.0, Rust 1.94 [SCYLLADB-4519]`.
+      (Lint block clean; Rust tests 29 + 92 + 74 + 19; 24 SC pytests, 0 skipped, 502 s, on
+      nightly 2026-11-30, which advertises `TABLETS_ROUTING_V2_EXPERIMENTAL_V2`, with checker
+      `v2-8563e20`.)
 
 ## Task 35 — checker time on `SCV checked`, unchecked rows on `Sealed`
 

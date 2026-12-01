@@ -2,7 +2,7 @@
 edition = "2021"
 name = "cql-stress"
 version = "0.2.4"
-rust-version = "1.89.0"
+rust-version = "1.94.0"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -53,11 +53,13 @@ rand_distr = "0.6"
 rand_pcg = "0.10"
 regex = "1.12.3"
 # Leader-aware routing for strongly consistent (Raft-per-tablet) tables arrived in 1.9.0
-# (scylla-rust-driver #1788 / #1887); it is in no earlier release. The API it is read through -
+# (scylla-rust-driver #1788 / #1887). 1.10.0 negotiates it as TABLETS_ROUTING_V2_EXPERIMENTAL_V2,
+# the name ScyllaDB master advertises from ee2ad88a87 (2026-11-24) on, and needs Rust 1.94.
+# The API it is read through -
 # `cluster::metadata::ConsistencyMode` and `Keyspace::consistency_mode` - is public only behind
 # the crate's `unstable-strong-consistency` feature *and* `--cfg scylla_unstable`, so it is not
 # enabled here: see the `strong-consistency` feature below.
-scylla = { version = "1.9.0", features = ["openssl-010"] }
+scylla = { version = "1.10.0", features = ["openssl-010"] }
 sha2 = "0.11"
 strum = "0.28.0"
 strum_macros = "0.28.0"
@@ -131,7 +133,7 @@ bigdecimal = "0.4"
 # Feature-unified with the `[dependencies]` entry above, so `unstable-strong-consistency` must
 # not be listed here: doing so would switch it on for every test build regardless of whether
 # the `strong-consistency` feature was asked for.
-scylla = { version = "1.9.0", features = [
+scylla = { version = "1.10.0", features = [
     "openssl-010",
     "num-bigint-04",
     "bigdecimal-04",

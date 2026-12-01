@@ -36,7 +36,7 @@ pub async fn keyspace_consistency_mode(
 /// The start-up failure for a keyspace that was meant to be strongly consistent and is not.
 ///
 /// It carries [`STRONG_CONSISTENCY_UNAVAILABLE_CODE`] and, unless `tls` is set (the probe
-/// speaks plaintext CQL), each of `nodes`' answer on `TABLETS_ROUTING_V2_EXPERIMENTAL`.
+/// speaks plaintext CQL), each of `nodes`' answer on `TABLETS_ROUTING_V2_EXPERIMENTAL_V2`.
 pub async fn unavailable_error(
     keyspace: &str,
     reported_mode: &str,
@@ -57,7 +57,7 @@ pub async fn unavailable_error(
 /// the keyspace as strongly consistent.
 ///
 /// A mode other than `Global` has several independent causes and the value itself cannot
-/// tell them apart. Asking the node whether it advertises `TABLETS_ROUTING_V2_EXPERIMENTAL`
+/// tell them apart. Asking the node whether it advertises `TABLETS_ROUTING_V2_EXPERIMENTAL_V2`
 /// separates the most confusing one - a server that cannot do leader routing at all, yet
 /// happily stores `consistency = 'global'` - from an ordinary "this keyspace was not
 /// created strongly consistent".
@@ -79,7 +79,7 @@ async fn diagnose_v2(nodes: &[String], tls: bool) -> String {
     if tls {
         return String::from(
             "\nThe configured nodes were not asked whether they advertise \
-             TABLETS_ROUTING_V2_EXPERIMENTAL: the probe speaks plaintext CQL and this \
+             TABLETS_ROUTING_V2_EXPERIMENTAL_V2: the probe speaks plaintext CQL and this \
              run uses TLS.",
         );
     }
@@ -147,9 +147,10 @@ fn strong_consistency_failure_message(
          - the cluster feature gating strongly consistent tables is not enabled yet - it \
          turns on only once every node carries that flag, so a partially upgraded cluster \
          lands here;\n\
-         - the server does not advertise TABLETS_ROUTING_V2_EXPERIMENTAL, which is a \
+         - the server does not advertise TABLETS_ROUTING_V2_EXPERIMENTAL_V2, which is a \
          capability separate from accepting consistency='global' (ScyllaDB 2026.2.x has the \
-         second without the first);\n\
+         second without the first; master before ee2ad88a87, 2026-11-24, advertises the old \
+         name TABLETS_ROUTING_V2_EXPERIMENTAL, which this driver does not negotiate);\n\
          - keyspace '{keyspace}' already exists as an eventually consistent keyspace (CREATE \
          KEYSPACE IF NOT EXISTS will not upgrade it - drop it first);\n\
          - the keyspace is not tablet-based (non-tablet keyspaces reject the consistency \
@@ -159,7 +160,7 @@ fn strong_consistency_failure_message(
     )
 }
 
-/// Turns the per-node `TABLETS_ROUTING_V2_EXPERIMENTAL` answers into the sentence appended to
+/// Turns the per-node `TABLETS_ROUTING_V2_EXPERIMENTAL_V2` answers into the sentence appended to
 /// a failed strong-consistency check.
 ///
 /// Split out from the probe itself so the wording - which is the whole point of the
@@ -175,7 +176,7 @@ fn summarise_v2_probe(
     total: usize,
 ) -> String {
     let mut report = String::from(
-        "\nAsked the configured nodes whether they advertise TABLETS_ROUTING_V2_EXPERIMENTAL",
+        "\nAsked the configured nodes whether they advertise TABLETS_ROUTING_V2_EXPERIMENTAL_V2",
     );
     if total > probed {
         report.push_str(&format!(

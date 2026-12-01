@@ -43,7 +43,7 @@ def leader_aware_routing_supported(session, node, cql_stress) -> str:
        inspecting metadata: the `consistency` column of `system_schema.scylla_keyspaces`
        exists even when the feature is disabled, so its presence proves nothing.
 
-    2. the `TABLETS_ROUTING_V2_EXPERIMENTAL` protocol extension. Without it the driver
+    2. the `TABLETS_ROUTING_V2_EXPERIMENTAL_V2` protocol extension. Without it the driver
        never learns a leader-ordered replica list, so requests are spread over the
        tablet's replicas and bounced to the leader. There is no CQL-visible signal for
        this - it is advertised in the `SUPPORTED` frame, and the keyspace still reads
@@ -85,7 +85,7 @@ def leader_aware_routing_supported(session, node, cql_stress) -> str:
                     f"cql-stress capability probe failed unexpectedly "
                     f"(exit {result.returncode}); this is not a missing server capability.\n"
                     f"--- stdout ---\n{result.stdout}\n--- stderr ---\n{result.stderr}")
-            return ("server does not advertise TABLETS_ROUTING_V2_EXPERIMENTAL, so the "
+            return ("server does not advertise TABLETS_ROUTING_V2_EXPERIMENTAL_V2, so the "
                     "driver cannot do leader-aware routing (the keyspace is 'global' "
                     "server-side, but no leader-ordered replica list ever reaches the "
                     "driver)")

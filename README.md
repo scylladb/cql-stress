@@ -155,8 +155,10 @@ Leader-aware routing needs two things from the server, and they are **not** the 
   option, are gated behind a *cluster feature*. That feature is itself gated behind
   `--experimental-features=strongly-consistent-tables`, and only turns on once **every** node
   carries the flag.
-- **`TABLETS_ROUTING_V2_EXPERIMENTAL`**, the protocol extension that carries the
+- **`TABLETS_ROUTING_V2_EXPERIMENTAL_V2`**, the protocol extension that carries the
   leader-ordered replica list, is advertised per node as soon as *that* node has the flag.
+  ScyllaDB master before `ee2ad88a87` (2026-11-24) advertises it as
+  `TABLETS_ROUTING_V2_EXPERIMENTAL`, which scylla-rust-driver 1.10 does not negotiate.
 
 So the two can be missing independently, in both directions:
 
@@ -266,7 +268,7 @@ that *every* node advertises the extension — see the rolling-enable note above
 Every run prints the mode it measured. When `consistency=global` was requested, anything other
 than `Global` **fails immediately** rather than producing plausible but meaningless numbers;
 the failure lists the possible causes and, when the contact node can be reached in plaintext,
-asks it whether it advertises `TABLETS_ROUTING_V2_EXPERIMENTAL` so the report says which half
+asks it whether it advertises `TABLETS_ROUTING_V2_EXPERIMENTAL_V2` so the report says which half
 is missing. A run that did not ask for `consistency=global` is never failed on this account.
 
 Once it holds, the run prints:

@@ -5,10 +5,9 @@
 ARG CHECKER_IMAGE=aleksbykov/porcupine_validator:v2-93e504f@sha256:45f5af378a8cd63a11b099f19b88033aab6129333a6f582e489b9e3fbf29e1cd
 FROM ${CHECKER_IMAGE} AS checker
 
-# Must be >= the `rust-version` in Cargo.toml (1.89.0). scylla-rust-driver 1.9.0 is
-# edition 2024 / rust-version 1.88, so an older toolchain fails outright rather than just
-# warning.
-FROM rust:1.89-slim-bookworm AS builder
+# Must be >= the `rust-version` in Cargo.toml (1.94.0). scylla-rust-driver 1.10.0 is
+# rust-version 1.94, so an older toolchain fails outright rather than just warning.
+FROM rust:1.94-slim-bookworm AS builder
 
 WORKDIR /app
 
