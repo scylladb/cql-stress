@@ -644,7 +644,8 @@ as `Option`s, serialized only when set.
 
 # After run 274548f1 (branch `feat/sc-verify-m2`)
 
-The same rules apply, with nightly ≥ 2026-11-24 for the SC tests. Design: `spec.md`,
+The same rules apply, with a nightly from 2026-11-25 on for the SC tests (the rename merged
+2026-11-24 16:22 UTC, after that day's nightly). Design: `spec.md`,
 "After run 274548f1".
 
 ## Task 34 — driver 1.10.0 and Rust 1.94
