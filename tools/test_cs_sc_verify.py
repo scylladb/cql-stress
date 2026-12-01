@@ -9,6 +9,7 @@ them with the shared fixtures, which skip when the node cannot do strong consist
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -348,6 +349,14 @@ def checked_run(node, profile: str, history, duration: str, *args: str):
     return result
 
 
+def sealed_counts(stdout: str) -> tuple:
+    """The skipped and unknown counts of the summary line: `Sealed ... N skipped, M unknown`."""
+    match = re.search(r"^Sealed \d+ rows, \d+ recorded operations, \d+ violations, "
+                      r"(\d+) skipped, (\d+) unknown$", stdout, re.M)
+    assert match, "no Sealed line with the skipped and unknown counts"
+    return int(match[1]), int(match[2])
+
+
 def rows_of(history) -> list:
     return [json.loads(line) for line in (history / "rows.jsonl").read_text().splitlines()]
 
@@ -364,6 +373,11 @@ def run_checker(node, session, keyspace: str, tmp_path):
         {row["verdict"] for row in rows}
     checked = scv_lines(result.stdout, "checked")
     assert sum(c["ok"] for c in checked) == len(rows), checked
+    # How long the checker took: the child's time, its slowest row, and no kill.
+    assert all(c["check_ms"] > 0 and isinstance(c["row_max_ms"], int) and c["killed"] is False
+               for c in checked), checked
+    assert all(c["row_max_ms"] <= c["check_ms"] for c in checked), checked
+    assert sealed_counts(result.stdout) == (0, 0)
     assert not list((history / "sealed").iterdir()), "an all-ok check file is deleted"
     assert not list((history / "archive").iterdir()), "nothing to keep"
 
@@ -389,6 +403,12 @@ def run_hanging_checker(node, session, keyspace: str, tmp_path):
     assert any(row["verdict"] == "unknown" for row in rows)
     assert abs(ops_per_s(hung) - ops_per_s(base)) <= 0.05 * ops_per_s(base), \
         (ops_per_s(hung), ops_per_s(base))
+    # A killed child says so, ran to --checker-timeout, and finished no row.
+    killed = [c for c in scv_lines(hung.stdout, "checked") if c["killed"]]
+    assert killed and all(c["check_ms"] >= 4000 and c["row_max_ms"] is None for c in killed), killed
+    report = json.loads((tmp_path / "hung" / "report.json").read_text())
+    assert sealed_counts(hung.stdout) == (report["rows_skipped"], report["rows_unknown"]), report
+    assert report["rows_unknown"] > 0
 
 
 def queue_full_run(node, keyspace: str, tmp_path, *args: str):

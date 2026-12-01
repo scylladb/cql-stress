@@ -347,8 +347,8 @@ async fn run_checked(cli: Cli, profile: Profile, session: Session, with_bulk: bo
     verdicts.write_report(&checked, bulk_stats.as_deref(), Some(exit));
     let totals = &verdicts.totals;
     println!(
-        "Sealed {} rows, {} recorded operations, {} violations",
-        totals.rows, totals.ops, totals.violations
+        "Sealed {} rows, {} recorded operations, {} violations, {} skipped, {} unknown",
+        totals.rows, totals.ops, totals.violations, totals.rows_skipped, totals.rows_unknown
     );
     if bulk_stats.is_some() {
         println!(

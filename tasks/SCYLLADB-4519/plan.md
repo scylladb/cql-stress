@@ -672,12 +672,14 @@ The same rules apply, with nightly ≥ 2026-11-24 for the SC tests. Design: `spe
 **Internals:** `FileVerdicts` gets `elapsed: Duration` and `row_max_ms: Option<u64>`, read
 from the row lines' `ms`; `Scv::Checked` gets `check_ms`, `row_max_ms`, `killed`.
 
-- [ ] Tests first: the fakes print `"ms"`, so `row_max_ms` is their maximum and `elapsed > 0`;
+- [x] Tests first: the fakes print `"ms"`, so `row_max_ms` is their maximum and `elapsed > 0`;
       a killed child gives `killed`; the `checked` line's JSON; a pytest that every `checked`
       line has `check_ms`, `row_max_ms` and `killed == false`, and the `Sealed` line's counts
-      equal `report.json`'s.
-- [ ] Write the code.
-- [ ] Run verify; commit `feat(sc-verify): say how long the checker took, and count unchecked rows [SCYLLADB-4519]`.
+      equal `report.json`'s. (11 compile errors. The hanging-checker pytest also checks a
+      killed file: `check_ms` ≥ 4000, `row_max_ms` null.)
+- [x] Write the code.
+- [x] Run verify; commit `feat(sc-verify): say how long the checker took, and count unchecked rows [SCYLLADB-4519]`.
+      (Lint block clean; Rust tests 29 + 92 + 74 + 19; 24 SC pytests, 0 skipped, 501 s.)
 
 ## Task 36 — the fixed checker and the image
 
