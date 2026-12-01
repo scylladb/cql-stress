@@ -687,7 +687,15 @@ from the row lines' `ms`; `Scv::Checked` gets `check_ms`, `row_max_ms`, `killed`
       commit `build(sc-verify): pin porcupine_checker v2-8563e20 [SCYLLADB-4519]`. (Index
       `sha256:bddb31f2585d3f5c5f919ca1007b64cf688c825c49cb69a02df6f50f7a03f795`; PV
       `go vet` and `go test` pass at `8563e20`.)
-- [ ] Build and push `aleksbykov/cql-stress:sc-verify-m2-<sha>` (amd64). The binary in it
+- [x] Build and push `aleksbykov/cql-stress:sc-verify-m2-<sha>` (amd64). The binary in it
       checks the synthetic disruption histories (`gen_disrupt.py`, tracking repo) in under a
-      second per row.
+      second per row. (`sc-verify-m2-b9bf6d0`,
+      `sha256:dea6b0dd86b6a7976174a1585c48722a14f0c89460fba3edc389827924736efb`. Its
+      `porcupine_checker` has the sha256 of the tested amd64 binary; 14 files of 5 rows, 42
+      rows through a 2-s disruption, all `ok` in 64–278 ms per file, 120 ms the slowest row.
+      A 30-s run on nightly 2026-11-30: start-up checks pass, 96 rows `ok`, 4 canaries
+      `illegal`, read-back 96/96, the new fields on every `checked` line, exit 0. On the
+      nightly of 2026-11-24 14:35, before the rename, it exits 2 with
+      `STRONG_CONSISTENCY_UNAVAILABLE`; `sc-verify-m2-59c36db` (driver 1.9) runs there and
+      exits 2 on the 2026-11-30 one.)
 
