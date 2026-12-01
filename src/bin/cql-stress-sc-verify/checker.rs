@@ -74,6 +74,10 @@ pub struct FileVerdicts {
     pub per_key: Vec<RowResult>,
     /// The child ran out of time and was killed.
     pub killed: bool,
+    /// The child's wall time, from spawn to exit or kill.
+    pub elapsed: Duration,
+    /// The largest per-row `ms` the checker wrote; `None` when no row line arrived.
+    pub row_max_ms: Option<u64>,
     /// The checker started; `false` when it could not run at all, which is no answer.
     pub ran: bool,
 }
@@ -82,6 +86,7 @@ pub struct FileVerdicts {
 struct Line {
     key: Option<usize>,
     result: Option<String>,
+    ms: Option<u64>,
 }
 
 /// Checks the `rows` rows of `file` in a porcupine_checker child, which writes its artifacts
@@ -125,6 +130,7 @@ pub async fn check_file(
     // fork() the whole tool for every check file instead of using posix_spawn. The fork copies
     // the tool's page tables and stalls its threads, which starved the checker on a busy loader
     // (SCYLLADB-5659). The priority and the data limit are set from outside, just below.
+    let start = std::time::Instant::now();
     let mut child = command
         .spawn()
         .with_context(|| format!("Cannot run the checker {}", cfg.bin.display()))?;
@@ -139,16 +145,21 @@ pub async fn check_file(
     let mut group = ProcessGroup(child.id().map(|pid| pid as i32));
 
     let mut per_key = vec![RowResult::Unknown; rows];
+    let mut row_max_ms: Option<u64> = None;
     let mut lines = BufReader::new(child.stdout.take().expect("stdout is piped")).lines();
     let read_all = async {
         while let Ok(Some(text)) = lines.next_line().await {
             let Ok(Line {
                 key: Some(key),
                 result: Some(result),
+                ms,
             }) = serde_json::from_str::<Line>(&text)
             else {
                 continue; // the summary, or a line this tool does not read
             };
+            if let Some(ms) = ms {
+                row_max_ms = Some(row_max_ms.map_or(ms, |max| max.max(ms)));
+            }
             if let Some(slot) = per_key.get_mut(key) {
                 *slot = match result.as_str() {
                     "ok" => RowResult::Ok,
@@ -170,11 +181,14 @@ pub async fn check_file(
         group.kill();
         let _ = child.wait().await;
     }
+    let elapsed = start.elapsed();
     // Exited on its own: never signal its group id again, it may be reused.
     group.0 = None;
     Ok(FileVerdicts {
         per_key,
         killed,
+        elapsed,
+        row_max_ms,
         ran: true,
     })
 }
@@ -262,6 +276,8 @@ impl CheckQueue {
                                 FileVerdicts {
                                     per_key: vec![RowResult::Unknown; job.rows],
                                     killed: false,
+                                    elapsed: Duration::ZERO,
+                                    row_max_ms: None,
                                     ran: false,
                                 }
                             });
@@ -366,8 +382,8 @@ pub(crate) mod tests {
         (file, dir.join("archive"))
     }
 
-    const OK_0: &str = r#"echo '{"key":0,"result":"ok","ops":1,"ms":0}'"#;
-    const OK_1: &str = r#"echo '{"key":1,"result":"ok","ops":1,"ms":0}'"#;
+    const OK_0: &str = r#"echo '{"key":0,"result":"ok","ops":1,"ms":41}'"#;
+    const OK_1: &str = r#"echo '{"key":1,"result":"ok","ops":1,"ms":7}'"#;
     const ILLEGAL_1: &str = r#"echo '{"key":1,"result":"illegal","ops":1,"ms":0}'"#;
     const SUMMARY: &str = r#"echo '{"summary":true}'"#;
 
@@ -383,6 +399,23 @@ pub(crate) mod tests {
             .unwrap();
         assert_eq!(verdicts.per_key, [RowResult::Ok, RowResult::Ok]);
         assert!(!verdicts.killed);
+        assert_eq!(verdicts.row_max_ms, Some(41), "the slowest row's ms");
+        assert!(verdicts.elapsed > Duration::ZERO);
+
+        // No row line: no slowest row either.
+        let silent = fake_checker(
+            "silent",
+            &format!(
+                "cat >/dev/null
+{SUMMARY}
+exit 0"
+            ),
+        );
+        let verdicts = check_file(&config(silent, Duration::from_secs(5)), &file, 2, &archive)
+            .await
+            .unwrap();
+        assert_eq!(verdicts.per_key, [RowResult::Unknown, RowResult::Unknown]);
+        assert_eq!(verdicts.row_max_ms, None);
 
         let illegal = fake_checker(
             "illegal",
@@ -413,6 +446,11 @@ pub(crate) mod tests {
         assert!(
             start.elapsed() < Duration::from_secs(5),
             "killed at --checker-timeout"
+        );
+        assert_eq!(verdicts.row_max_ms, Some(41));
+        assert!(
+            verdicts.elapsed >= Duration::from_millis(500),
+            "the child's time runs to the kill"
         );
 
         // Closing stdout ends the reading, not the child: the wait is under the timeout too.

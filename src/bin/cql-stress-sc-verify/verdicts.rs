@@ -300,6 +300,9 @@ impl Verdicts {
             illegal,
             unknown,
             archive: archive.as_deref(),
+            check_ms: verdicts.elapsed.as_millis() as u64,
+            row_max_ms: verdicts.row_max_ms,
+            killed: verdicts.killed,
         });
     }
 

@@ -66,6 +66,12 @@ pub enum Scv<'a> {
         unknown: usize,
         #[serde(skip_serializing_if = "Option::is_none")]
         archive: Option<&'a str>,
+        /// The checker child's wall time, from spawn to exit or kill.
+        check_ms: u64,
+        /// The slowest row's `ms` from the checker; `null` when no row line arrived.
+        row_max_ms: Option<u64>,
+        /// The child ran past `--checker-timeout`.
+        killed: bool,
     },
     /// A check file archived unchecked: the queue was full, or the run ended first.
     Skipped {
@@ -441,10 +447,28 @@ mod tests {
             illegal: 1,
             unknown: 0,
             archive: Some("archive/12"),
+            check_ms: 3950,
+            row_max_ms: Some(3900),
+            killed: false,
         };
         assert_eq!(
             line(&checked),
-            r#"SCV {"t":"checked","file":"12","ok":49,"illegal":1,"unknown":0,"archive":"archive/12"}"#
+            r#"SCV {"t":"checked","file":"12","ok":49,"illegal":1,"unknown":0,"archive":"archive/12","check_ms":3950,"row_max_ms":3900,"killed":false}"#
+        );
+        // No row line arrived: the slowest row is null, not left out.
+        let killed = Scv::Checked {
+            file: "13".to_owned(),
+            ok: 0,
+            illegal: 0,
+            unknown: 5,
+            archive: Some("archive/13"),
+            check_ms: 900_000,
+            row_max_ms: None,
+            killed: true,
+        };
+        assert_eq!(
+            line(&killed),
+            r#"SCV {"t":"checked","file":"13","ok":0,"illegal":0,"unknown":5,"archive":"archive/13","check_ms":900000,"row_max_ms":null,"killed":true}"#
         );
         let skipped = Scv::Skipped {
             file: "40".to_owned(),
