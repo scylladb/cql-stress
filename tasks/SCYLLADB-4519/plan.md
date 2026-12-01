@@ -641,3 +641,44 @@ as `Option`s, serialized only when set.
 - [x] On a 3-node RF 3 nightly cluster, prepared statements, R = 1 and a `nodetool flush`
       mid-run: the run is clean, and the summed `scylla_sstables_single_partition_reads`
       rises with `reads_bypass`. Results in the tracking repo `results/`. (Nightly 20261023, the image: R = 0, 128 rows ok, 0 sstable reads; R = 1, 128 rows ok, `reads_bypass` 2,927 = reads − 128 sweeps, 4,355 sstable reads; read-back 128/128 ok in both. `results/2026-11-18-bypass-cache/README.md`.)
+
+# After run 274548f1 (branch `feat/sc-verify-m2`)
+
+The same rules apply, with nightly ≥ 2026-11-24 for the SC tests. Design: `spec.md`,
+"After run 274548f1".
+
+## Task 34 — driver 1.10.0 and Rust 1.94
+
+**Files:** Modify: `Cargo.toml`, `Cargo.lock` (`cargo update -p scylla --precise 1.10.0`),
+`rust-toolchain.toml`, `Dockerfile`, `src/strong_consistency.rs`,
+`src/strong_consistency/protocol_extensions.rs`, `tools/test_cs_strong_consistency.py`,
+`README.md`
+
+- [ ] The probe's tests feed `TABLETS_ROUTING_V2_EXPERIMENTAL_V2` and check that the old
+      key alone no longer counts.
+- [ ] Bump; fix only what the new driver and the new Clippy reject.
+- [ ] Run verify; commit `build(deps): scylla-rust-driver 1.10.0, Rust 1.94 [SCYLLADB-4519]`.
+
+## Task 35 — checker time on `SCV checked`, unchecked rows on `Sealed`
+
+**Files:** Modify: `checker.rs`, `verdicts.rs`, `report.rs`, `main.rs`,
+`tools/test_cs_sc_verify.py`
+
+**Internals:** `FileVerdicts` gets `elapsed: Duration` and `row_max_ms: Option<u64>`, read
+from the row lines' `ms`; `Scv::Checked` gets `check_ms`, `row_max_ms`, `killed`.
+
+- [ ] Tests first: the fakes print `"ms"`, so `row_max_ms` is their maximum and `elapsed > 0`;
+      a killed child gives `killed`; the `checked` line's JSON; a pytest that every `checked`
+      line has `check_ms`, `row_max_ms` and `killed == false`, and the `Sealed` line's counts
+      equal `report.json`'s.
+- [ ] Write the code.
+- [ ] Run verify; commit `feat(sc-verify): say how long the checker took, and count unchecked rows [SCYLLADB-4519]`.
+
+## Task 36 — the fixed checker and the image
+
+- [ ] Push `aleksbykov/porcupine_validator:v2-8563e20` (amd64 and arm64); pin it by digest;
+      commit `build(sc-verify): pin porcupine_checker v2-8563e20 [SCYLLADB-4519]`.
+- [ ] Build and push `aleksbykov/cql-stress:sc-verify-m2-<sha>` (amd64). The binary in it
+      checks the synthetic disruption histories (`gen_disrupt.py`, tracking repo) in under a
+      second per row.
+
