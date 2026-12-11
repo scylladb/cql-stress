@@ -17,7 +17,7 @@ from util.cassandra_stress import CqlStressCassandraStress
 from util.scylla_docker import ScyllaDockerNode
 
 # The diagnostic code cql-stress puts on its strong-consistency startup failure; see
-# `STRONG_CONSISTENCY_UNAVAILABLE_CODE` in `settings/mod.rs`, where a unit test pins it.
+# `STRONG_CONSISTENCY_UNAVAILABLE_CODE` in `src/strong_consistency.rs`, where a unit test pins it.
 # Matching a code rather than prose means rewording the failure breaks that unit test
 # instead of quietly turning this suite into an unconditional skip.
 UNAVAILABLE_CODE = "STRONG_CONSISTENCY_UNAVAILABLE"
@@ -43,7 +43,7 @@ def leader_aware_routing_supported(session, node, cql_stress) -> str:
        inspecting metadata: the `consistency` column of `system_schema.scylla_keyspaces`
        exists even when the feature is disabled, so its presence proves nothing.
 
-    2. the `TABLETS_ROUTING_V2_EXPERIMENTAL` protocol extension. Without it the driver
+    2. the `TABLETS_ROUTING_V2_EXPERIMENTAL_V2` protocol extension. Without it the driver
        never learns a leader-ordered replica list, so requests are spread over the
        tablet's replicas and bounced to the leader. There is no CQL-visible signal for
        this - it is advertised in the `SUPPORTED` frame, and the keyspace still reads
@@ -85,7 +85,7 @@ def leader_aware_routing_supported(session, node, cql_stress) -> str:
                     f"cql-stress capability probe failed unexpectedly "
                     f"(exit {result.returncode}); this is not a missing server capability.\n"
                     f"--- stdout ---\n{result.stdout}\n--- stderr ---\n{result.stderr}")
-            return ("server does not advertise TABLETS_ROUTING_V2_EXPERIMENTAL, so the "
+            return ("server does not advertise TABLETS_ROUTING_V2_EXPERIMENTAL_V2, so the "
                     "driver cannot do leader-aware routing (the keyspace is 'global' "
                     "server-side, but no leader-ordered replica list ever reaches the "
                     "driver)")
@@ -249,3 +249,9 @@ def run_eventually_consistent_keyspace_is_rejected(
     assert ("Requested consistency=global" in output
             or "Failed to create schema" in output), (
         f"failed, but for an unexpected reason:\n{output}")
+    # When the startup guard caught it, the failure must carry what the user needs: the
+    # stable code and the per-node TABLETS_ROUTING_V2 answer.
+    if "Requested consistency=global" in output:
+        assert UNAVAILABLE_CODE in output, f"the failure lost its diagnostic code:\n{output}"
+        assert "Asked the configured nodes" in output, (
+            f"the failure lost its per-node diagnosis:\n{output}")

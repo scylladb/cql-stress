@@ -206,10 +206,9 @@ impl CommonParams {
             self.serial_consistency_level
         );
         println!("  Truncate: {}", self.truncate.show());
-        if self.uncertainty.is_none() {
-            println!("  Target Uncertainty: not applicable");
-        } else {
-            self.uncertainty.as_ref().unwrap().print_settings();
+        match &self.uncertainty {
+            Some(uncertainty) => uncertainty.print_settings(),
+            None => println!("  Target Uncertainty: not applicable"),
         }
         println!("  Key Size (bytes): {}", self.keysize);
     }

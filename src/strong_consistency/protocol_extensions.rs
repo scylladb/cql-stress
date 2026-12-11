@@ -2,9 +2,9 @@
 //!
 //! This is a diagnostic, not a gate. Whether leader-aware routing is in effect is answered
 //! by the driver itself, through the keyspace's consistency mode; see
-//! `CassandraStressSettings::verify_consistency_mode`. What that answer cannot do is say
+//! `super::keyspace_consistency_mode`. What that answer cannot do is say
 //! *why* it came out negative, and one of the causes is much more confusing than the others:
-//! `TABLETS_ROUTING_V2_EXPERIMENTAL` and strongly consistent tables are independent server
+//! `TABLETS_ROUTING_V2_EXPERIMENTAL_V2` and strongly consistent tables are independent server
 //! capabilities, so ScyllaDB 2026.2.x stores `consistency = 'global'` in
 //! `system_schema.scylla_keyspaces` - and shows it to `cqlsh` - while advertising only
 //! `TABLETS_ROUTING_V1`. Everything about such a keyspace looks right except the one thing
@@ -185,21 +185,27 @@ mod tests {
         let body = multimap_body(&[
             ("CQL_VERSION", &["3.3.1"]),
             ("COMPRESSION", &["lz4", "snappy"]),
-            ("TABLETS_ROUTING_V2_EXPERIMENTAL", &[]),
+            ("TABLETS_ROUTING_V2_EXPERIMENTAL_V2", &[]),
         ]);
 
         let supported = parse_string_multimap(&body).unwrap();
 
         assert_eq!(supported["CQL_VERSION"], vec!["3.3.1"]);
         assert_eq!(supported["COMPRESSION"], vec!["lz4", "snappy"]);
-        assert!(supported.contains_key("TABLETS_ROUTING_V2_EXPERIMENTAL"));
+        assert!(supported.contains_key("TABLETS_ROUTING_V2_EXPERIMENTAL_V2"));
     }
 
     /// The point of the whole module: telling a V2 node from a V1-only one. The extension
     /// key itself is the driver's business, so this goes through the driver's parser.
+    /// ScyllaDB master renamed the key in `ee2ad88a87` (2026-11-24), and driver 1.10 knows
+    /// only the new one: a node that advertises the old key alone cannot route to leaders.
     #[test]
     fn tells_tablets_routing_v2_from_v1() {
         let v2 = multimap_body(&[
+            ("TABLETS_ROUTING_V1", &[]),
+            ("TABLETS_ROUTING_V2_EXPERIMENTAL_V2", &[]),
+        ]);
+        let old_v2 = multimap_body(&[
             ("TABLETS_ROUTING_V1", &[]),
             ("TABLETS_ROUTING_V2_EXPERIMENTAL", &[]),
         ]);
@@ -210,6 +216,7 @@ mod tests {
         };
 
         assert!(parse(&v2).tablets_v2_supported);
+        assert!(!parse(&old_v2).tablets_v2_supported);
         assert!(!parse(&v1_only).tablets_v2_supported);
     }
 
