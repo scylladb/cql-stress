@@ -40,6 +40,9 @@ on:
         required: false
         type: boolean
 
+permissions:
+  contents: read
+
 # The image repository is an input so a fork can build and push its own multi-arch image
 # (e.g. for an SCT run against an unreleased branch) with its own Docker Hub secrets.
 env:

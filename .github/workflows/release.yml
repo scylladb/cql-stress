@@ -5,6 +5,9 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: read
+
 env:
   # A RUSTFLAGS environment variable *replaces* `.cargo/config.toml`'s `[build] rustflags`
   # rather than adding to it, so `--cfg scylla_unstable` is repeated here. Release artifacts
@@ -35,6 +38,8 @@ jobs:
   release:
     runs-on: ubuntu-26.04
     needs: [get_tag]
+    permissions:
+      contents: write
     steps:
       - name: Create release
         env:
@@ -58,6 +63,8 @@ jobs:
 
   release-artifacts:
     needs: [get_tag]
+    permissions:
+      contents: write
     strategy:
       matrix:
         os: [ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm]
