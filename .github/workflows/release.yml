@@ -74,44 +74,27 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
 
-      - name: Get Release Upload URL
-        shell: bash
-        run: |
-          UPLOAD_URL=$(gh release view v${{ needs.get_tag.outputs.tag }} --json uploadUrl -q '.uploadUrl' | sed 's/{.*//')
-          BIN_NAME_CS="cql-stress-cassandra-stress-${{ needs.get_tag.outputs.tag }}-${{ matrix.os }}"
-          BIN_NAME_SB="cql-stress-scylla-bench-${{ needs.get_tag.outputs.tag }}-${{ matrix.os }}"
-          echo "BIN_NAME_CS=$BIN_NAME_CS" >> $GITHUB_ENV
-          echo "BIN_NAME_CS=$BIN_NAME_CS"
-          echo "BIN_NAME_SB=$BIN_NAME_SB" >> $GITHUB_ENV
-          echo "BIN_NAME_SB=$BIN_NAME_SB"
-          echo "UPLOAD_URL_CS=$UPLOAD_URL?name=$BIN_NAME_CS" >> $GITHUB_ENV
-          echo "UPLOAD_URL_SB=$UPLOAD_URL?name=$BIN_NAME_SB" >> $GITHUB_ENV
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Build
-        uses: actions-rs/cargo@844f36862e911db73fe0815f00a4a2602c279505 # v1.0.3
-        with:
-          command: build
-          args: --profile dist --all
+        run: cargo build --profile dist --all
 
-      - name: Upload Release Asset
-        id: upload-release-asset-cs
-        uses: actions/upload-release-asset@e8f9f06c4b078e705bd2ea027f0926603fc9b4d5 # v1.0.2
+      - name: Upload cassandra-stress release asset
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ env.UPLOAD_URL_CS }}
-          asset_path: ./target/dist/cql-stress-cassandra-stress
-          asset_name: ${{ env.BIN_NAME_CS }}
-          asset_content_type: application/octet-stream
-      - name: Upload Release Asset
-        id: upload-release-asset-sb
-        uses: actions/upload-release-asset@e8f9f06c4b078e705bd2ea027f0926603fc9b4d5 # v1.0.2
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.get_tag.outputs.tag }}
+          ASSET_PATH: ./target/dist/cql-stress-cassandra-stress
+          ASSET_NAME: cql-stress-cassandra-stress-${{ needs.get_tag.outputs.tag }}-${{ matrix.os }}
+        run: |
+          # gh release upload names the asset after the file.
+          cp "$ASSET_PATH" "$RUNNER_TEMP/$ASSET_NAME"
+          gh release upload "$TAG" "$RUNNER_TEMP/$ASSET_NAME" --clobber
+      - name: Upload scylla-bench release asset
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ env.UPLOAD_URL_SB }}
-          asset_path: ./target/dist/cql-stress-scylla-bench
-          asset_name: ${{ env.BIN_NAME_SB }}
-          asset_content_type: application/octet-stream
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.get_tag.outputs.tag }}
+          ASSET_PATH: ./target/dist/cql-stress-scylla-bench
+          ASSET_NAME: cql-stress-scylla-bench-${{ needs.get_tag.outputs.tag }}-${{ matrix.os }}
+        run: |
+          cp "$ASSET_PATH" "$RUNNER_TEMP/$ASSET_NAME"
+          gh release upload "$TAG" "$RUNNER_TEMP/$ASSET_NAME" --clobber
