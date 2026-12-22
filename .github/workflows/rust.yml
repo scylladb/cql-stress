@@ -153,10 +153,8 @@ jobs:
         binary: [cql-stress-cassandra-stress]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install python driver
-        run: pip install scylla-driver
-      - name: Install pytest
-        run: pip install -U pytest
+      - name: Install python driver and pytest
+        run: pip install scylla-driver==3.29.14 pytest==9.2.0
       - name: Start ScyllaDB
         run: |
           docker compose -f ./docker/scylla-test/compose.yml up -d --wait
@@ -177,10 +175,8 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install python driver
-        run: pip install scylla-driver
-      - name: Install pytest
-        run: pip install -U pytest
+      - name: Install python driver and pytest
+        run: pip install scylla-driver==3.29.14 pytest==9.2.0
       - name: Start ScyllaDB with strongly consistent tables
         run: |
           docker compose -f ./docker/scylla-test/compose.yml --profile strong-consistency up -d scylla-sc-test --wait
