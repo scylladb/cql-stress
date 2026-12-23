@@ -166,7 +166,7 @@ impl CassandraStressSettings {
     /// - the cluster feature gating strongly consistent tables is not on yet, which is
     ///   the case until every node carries that flag;
     /// - the server takes `consistency = 'global'` but advertises no
-    ///   `TABLETS_ROUTING_V2_EXPERIMENTAL`, so the driver never sees a leader-ordered
+    ///   `TABLETS_ROUTING_V2_EXPERIMENTAL_V2`, so the driver never sees a leader-ordered
     ///   replica list and spreads the load over followers.
     ///
     /// When `consistency` was not requested the mode is only reported - existing eventually
@@ -380,7 +380,7 @@ impl CassandraStressSettings {
     /// the keyspace as strongly consistent.
     ///
     /// A mode other than `Global` has several independent causes and the value itself cannot
-    /// tell them apart. Asking the node whether it advertises `TABLETS_ROUTING_V2_EXPERIMENTAL`
+    /// tell them apart. Asking the node whether it advertises `TABLETS_ROUTING_V2_EXPERIMENTAL_V2`
     /// separates the most confusing one - a server that cannot do leader routing at all, yet
     /// happily stores `consistency = 'global'` - from an ordinary "this keyspace was not
     /// created strongly consistent".
@@ -403,7 +403,7 @@ impl CassandraStressSettings {
         if self.transport.truststore.is_some() || self.transport.keystore.is_some() {
             return String::from(
                 "\nThe configured nodes were not asked whether they advertise \
-                 TABLETS_ROUTING_V2_EXPERIMENTAL: the probe speaks plaintext CQL and this \
+                 TABLETS_ROUTING_V2_EXPERIMENTAL_V2: the probe speaks plaintext CQL and this \
                  run uses TLS.",
             );
         }
@@ -474,7 +474,7 @@ fn strong_consistency_failure_message(
          - the cluster feature gating strongly consistent tables is not enabled yet - it \
          turns on only once every node carries that flag, so a partially upgraded cluster \
          lands here;\n\
-         - the server does not advertise TABLETS_ROUTING_V2_EXPERIMENTAL, which is a \
+         - the server does not advertise TABLETS_ROUTING_V2_EXPERIMENTAL_V2, which is a \
          capability separate from accepting consistency='global' (ScyllaDB 2026.2.x has the \
          second without the first);\n\
          - keyspace '{keyspace}' already exists as an eventually consistent keyspace (CREATE \
@@ -486,7 +486,7 @@ fn strong_consistency_failure_message(
     )
 }
 
-/// Turns the per-node `TABLETS_ROUTING_V2_EXPERIMENTAL` answers into the sentence appended to
+/// Turns the per-node `TABLETS_ROUTING_V2_EXPERIMENTAL_V2` answers into the sentence appended to
 /// a failed strong-consistency check.
 ///
 /// Split out from the probe itself so the wording - which is the whole point of the
@@ -503,7 +503,7 @@ fn summarise_v2_probe(
     total: usize,
 ) -> String {
     let mut report = String::from(
-        "\nAsked the configured nodes whether they advertise TABLETS_ROUTING_V2_EXPERIMENTAL",
+        "\nAsked the configured nodes whether they advertise TABLETS_ROUTING_V2_EXPERIMENTAL_V2",
     );
     if total > probed {
         report.push_str(&format!(

@@ -32,7 +32,7 @@ services:
   # one of them: `scylladb/scylla:latest` (2026.2.4) accepts `consistency = 'global'` under
   # the experimental feature but advertises `TABLETS_ROUTING_V1` only, so every test here
   # would skip forever. `scylladb/scylla-nightly` (2026.4.0~dev and later) advertises
-  # `TABLETS_ROUTING_V2_EXPERIMENTAL` and is therefore the default until a release does.
+  # `TABLETS_ROUTING_V2_EXPERIMENTAL_V2` and is therefore the default until a release does.
   # Override with SCYLLA_SC_IMAGE; the tests skip themselves when the image turns out to
   # support neither.
   scylla-sc-test:
