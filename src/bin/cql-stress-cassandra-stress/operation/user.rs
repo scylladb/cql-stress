@@ -374,7 +374,7 @@ impl UserOperationFactory {
         let column_generator_factories = table_metadata
             .columns
             .iter()
-            .filter(|&(col_name, _col_def)| (*col_name != *pk_name))
+            .filter(|&(col_name, _col_def)| *col_name != *pk_name)
             .map(|(_col_name, col_def)| {
                 Generator::new_generator_factory_from_cql_type(&col_def.typ)
             })
