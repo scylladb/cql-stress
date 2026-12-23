@@ -62,7 +62,7 @@ impl<'w, 's> HdrLogWriter<'w, 's> {
 
         let mut tag_histograms: Vec<(&String, &Histogram<u64>)> =
             partial_stats.get_histograms().iter().collect();
-        tag_histograms.sort_by(|(tag_a, _), (tag_b, _)| tag_a.cmp(tag_b));
+        tag_histograms.sort_by_key(|(tag, _)| *tag);
 
         for (tag, histogram) in tag_histograms {
             self.log_writer.write_histogram(

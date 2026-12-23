@@ -217,7 +217,7 @@ mod tests {
                     "Validation succeeded for corrupted data; size: {}, flipped byte idx: {}, data: {:?}",
                     size,
                     i,
-                    &data,
+                    data,
                 );
             }
         }

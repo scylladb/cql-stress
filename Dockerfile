@@ -1,7 +1,7 @@
-# Must be >= the `rust-version` in Cargo.toml (1.89.0). scylla-rust-driver 1.9.0 is
-# edition 2024 / rust-version 1.88, so an older toolchain fails outright rather than just
+# Must be >= the `rust-version` in Cargo.toml (1.100.0). scylla-rust-driver 1.10.0 is
+# edition 2024 / rust-version 1.94, so an older toolchain fails outright rather than just
 # warning.
-FROM rust:1.89-slim-bookworm AS builder
+FROM rust:1.100-slim-bookworm AS builder
 
 WORKDIR /app
 
