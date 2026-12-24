@@ -101,7 +101,9 @@ impl Verdicts {
     /// `--canary-every` files, a canary made from this one goes in too.
     pub fn submit(&mut self, checked: &Checked, queue: &CheckQueue, closed: ClosedFile) {
         self.files += 1;
-        let canary = (self.files % checked.cli.canary_every == 0)
+        let canary = self
+            .files
+            .is_multiple_of(checked.cli.canary_every)
             .then(|| std::fs::read_to_string(&closed.path).ok())
             .flatten()
             .and_then(|text| history::make_canary(&text));

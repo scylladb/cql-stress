@@ -149,7 +149,8 @@ fn strong_consistency_failure_message(
          lands here;\n\
          - the server does not advertise TABLETS_ROUTING_V2_EXPERIMENTAL_V2, which is a \
          capability separate from accepting consistency='global' (ScyllaDB 2026.2.x has the \
-         second without the first);\n\
+         second without the first; master before ee2ad88a87, 2026-11-24, advertises the old \
+         name TABLETS_ROUTING_V2_EXPERIMENTAL, which this driver does not negotiate);\n\
          - keyspace '{keyspace}' already exists as an eventually consistent keyspace (CREATE \
          KEYSPACE IF NOT EXISTS will not upgrade it - drop it first);\n\
          - the keyspace is not tablet-based (non-tablet keyspaces reject the consistency \

@@ -157,6 +157,8 @@ Leader-aware routing needs two things from the server, and they are **not** the 
   carries the flag.
 - **`TABLETS_ROUTING_V2_EXPERIMENTAL_V2`**, the protocol extension that carries the
   leader-ordered replica list, is advertised per node as soon as *that* node has the flag.
+  ScyllaDB master before `ee2ad88a87` (2026-11-24) advertises it as
+  `TABLETS_ROUTING_V2_EXPERIMENTAL`, which scylla-rust-driver 1.10 does not negotiate.
 
 So the two can be missing independently, in both directions:
 
